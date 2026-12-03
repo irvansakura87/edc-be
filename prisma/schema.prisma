@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum SystemRole {
+  ADMIN
+  USER
+}
+
+enum ProjectRole {
+  PROJECT_MANAGER
+  CONTRACTOR
+  DOCUMENT_CONTROLLER
+  ENGINEERING_REVIEWER
+  CONSTRUCTION
+}
+
+enum IntegrationProvider {
+  KANNA
+  FIELDWIRE
+  MANPRO
+  PROCORE
+}
+
+model Project {
+  id        String        @id @default(uuid()) @db.Uuid
+  code      String        @unique @db.VarChar(32)
+  name      String        @db.VarChar(160)
+  status    ProjectStatus @default(ACTIVE)
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+  memberships ProjectMembership[]
+
+  @@index([status, name])
+  @@map("projects")
+}
+
+model User {
+  id            String             @id @default(uuid()) @db.Uuid
+  fullName      String             @map("full_name") @db.VarChar(160)
+  email         String             @unique @db.VarChar(254)
+  passwordHash  String             @map("password_hash") @db.VarChar(255)
+  status        UserStatus         @default(ACTIVE)
+  systemRole    SystemRole         @default(USER) @map("system_role")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @updatedAt @map("updated_at")
+  memberships   ProjectMembership[]
+  sessions      AuthSession[]
+
+  @@index([status, fullName])
+  @@map("users")
+}
+
+model PlatformIntegration {
+  provider      IntegrationProvider @id
+  displayName   String              @map("display_name") @db.VarChar(80)
+  enabled       Boolean             @default(false)
+  ssoConfigured Boolean             @default(false) @map("sso_configured")
+  ssoConfig     Json?               @map("sso_config")
+  ssoClientSecretEncrypted String?  @map("sso_client_secret_encrypted") @db.Text
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+
+  @@map("platform_integrations")
+}
+
+model ProjectMembership {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  projectId String      @map("project_id") @db.Uuid
+  role      ProjectRole
+  createdAt DateTime    @default(now()) @map("created_at")
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+  @@index([projectId, role])
+  @@map("project_memberships")
+}
+
+model AuthSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("auth_sessions")
+}
